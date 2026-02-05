@@ -538,6 +538,14 @@ class Pixels {
 		return switch( format ) {
 		case S3TC(_):
 			(((height + 3) >> 2) << 2) * calcStride(width, format);
+		case ASTC(bw, bh):
+            var nbW = Std.int((width + bw - 1) / bw);
+            var nbH = Std.int((height + bh - 1) / bh);
+            nbW * nbH * 16;
+        case ETC2:
+            var nbW = (width + 3) >> 2;
+            var nbH = (height + 3) >> 2;
+            nbW * nbH * 16;
 		default:
 			height * calcStride(width, format);
 		}
@@ -564,6 +572,12 @@ class Pixels {
 			if( n == 1 || n == 4 )
 				return blocks << 1;
 			return blocks << 2;
+		case ETC2:
+            var blocks = (width + 3) >> 2;
+            blocks * 16;
+		case ASTC(bw, bh):
+            var blocks = Std.int((width + bw - 1) / bw);
+            blocks * 16;
 		case Depth16: 2;
 		case Depth24: 3;
 		case Depth24Stencil8, Depth32: 4;
@@ -605,7 +619,7 @@ class Pixels {
 			channel.toInt() * 4;
 		case RGB10A2, RG11B10UF:
 			throw "Bit packed format";
-		case S3TC(_), Depth16, Depth24, Depth24Stencil8, Depth32:
+		case S3TC(_), ASTC(_), ETC2, Depth16, Depth24, Depth24Stencil8, Depth32:
 			throw "Not supported";
 		}
 	}

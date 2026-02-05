@@ -1023,6 +1023,7 @@ class GlDriver extends Driver {
 		case GL.RG, GL.RG8, GL.RG16F, GL.RG32F, 0x822C: GL.RG;
 		case GL.RGB16F, GL.RGB32F, 0x8054, 0x8E8F: GL.RGB;
 		case 0x83F1, 0x83F2, 0x83F3, 0x805B, 0x8E8C: GL.RGBA;
+		case 0x93B0, 0x93B4, 0x93B7, 0x9278: GL.RGBA;
 		default: throw "Invalid format " + t.internalFmt;
 		}
 	}
@@ -1034,6 +1035,15 @@ class GlDriver extends Driver {
 		case SRGB, SRGB_ALPHA: hasFeature(SRGBTextures);
 		case R8, RG8, RGB8, R16F, RG16F, RGB16F, R32F, RG32F, RGB32F, RG11B10UF, RGB10A2: #if js glES >= 3 #else true #end;
 		case S3TC(n): n <= maxCompressedTexturesSupport;
+		case ASTC(_): #if hl gl.hasExtension("GL_KHR_texture_compression_astc_ldr"); #else false; #end
+        case ETC2: true;
+		default: false;
+		}
+	}
+
+	function isCompressedFormat( fmt : h3d.mat.Data.TextureFormat ) {
+		return switch( fmt ) {
+		case S3TC(_), ASTC(_), ETC2: true;
 		default: false;
 		}
 	}
@@ -1122,6 +1132,15 @@ class GlDriver extends Driver {
 			case 7: tt.internalFmt = 0x8E8C; // COMPRESSED_RGBA_BPTC_UNORM
 			default: throw "Unsupported texture format "+t.format;
 			}
+		case ASTC(n, _):
+			switch(n) {
+			case 4: tt.internalFmt = 0x93B0;
+			case 6: tt.internalFmt = 0x93B4;
+			case 8: tt.internalFmt = 0x93B7;
+			default: throw "Unsupported texture format "+t.format;
+			}
+		case ETC2:
+			tt.internalFmt = 0x9278;
 		default:
 			throw "Unsupported texture format "+t.format;
 		}
@@ -1166,24 +1185,26 @@ class GlDriver extends Driver {
 			checkError();
 		}
 		#else
-		for(mip in 0...t.mipLevels) {
-			var w = hxd.Math.imax(1, tt.width >> mip);
-			var h = hxd.Math.imax(1, tt.height >> mip);
-			var d = hxd.Math.imax(1, t.layerCount >> mip);
-			if( t.flags.has(Cube) ) {
-				for( i in 0...6 ) {
-					gl.texImage2D(CUBE_FACES[i], mip, tt.internalFmt, w, h, 0, getChannels(tt), tt.pixelFmt, null);
-					if( checkError() ) break;
+		if( !isCompressedFormat(t.format) ) {
+			for(mip in 0...t.mipLevels) {
+				var w = hxd.Math.imax(1, tt.width >> mip);
+				var h = hxd.Math.imax(1, tt.height >> mip);
+				var d = hxd.Math.imax(1, t.layerCount >> mip);
+				if( t.flags.has(Cube) ) {
+					for( i in 0...6 ) {
+						gl.texImage2D(CUBE_FACES[i], mip, tt.internalFmt, w, h, 0, getChannels(tt), tt.pixelFmt, null);
+						if( checkError() ) break;
+					}
+				} else if( t.flags.has(IsArray) ) {
+					gl.texImage3D(bind, mip, tt.internalFmt, w, h, t.layerCount, 0, getChannels(tt), tt.pixelFmt, null);
+					checkError();
+				} else if ( t.flags.has(Is3D) ) {
+					gl.texImage3D(bind, mip, tt.internalFmt, w, h, d, 0, getChannels(tt), tt.pixelFmt, null);
+					checkError();
+				} else {
+					gl.texImage2D(bind, mip, tt.internalFmt, w, h, 0, getChannels(tt), tt.pixelFmt, null);
+					checkError();
 				}
-			} else if( t.flags.has(IsArray) ) {
-				gl.texImage3D(bind, mip, tt.internalFmt, w, h, t.layerCount, 0, getChannels(tt), tt.pixelFmt, null);
-				checkError();
-			} else if ( t.flags.has(Is3D) ) {
-				gl.texImage3D(bind, mip, tt.internalFmt, w, h, d, 0, getChannels(tt), tt.pixelFmt, null);
-				checkError();
-			} else {
-				gl.texImage2D(bind, mip, tt.internalFmt, w, h, 0, getChannels(tt), tt.pixelFmt, null);
-				checkError();
 			}
 		}
 		#end
@@ -1412,7 +1433,7 @@ class GlDriver extends Driver {
 		var dataLen = pixels.dataSize;
 		#if hl
 		var stream = streamData(pixels.bytes.getData(),pixels.offset,dataLen);
-		if( t.format.match(S3TC(_)) ) {
+		if( isCompressedFormat(t.format) ) {
 			if( t.flags.has(IsArray) || t.flags.has(Is3D) )
 				#if (hlsdl >= version("1.12.0"))
 				gl.compressedTexSubImage3D(face, mipLevel, 0, 0, side, pixels.width, pixels.height, 1, t.t.internalFmt, dataLen, stream);
@@ -1442,7 +1463,7 @@ class GlDriver extends Driver {
 		case RGB10A2, RG11B10UF: new Uint32Array(@:privateAccess pixels.bytes.b.buffer, pixels.offset, dataLen>>2);
 		default: new Uint8Array(@:privateAccess pixels.bytes.b.buffer, pixels.offset, dataLen);
 		}
-		if( t.format.match(S3TC(_)) ) {
+		if( isCompressedFormat(t.format) ) {
 			if( t.flags.has(IsArray) || t.flags.has(Is3D) )
 				gl.compressedTexSubImage3D(face, mipLevel, 0, 0, side, pixels.width, pixels.height, 1, t.t.internalFmt, buffer);
 			else

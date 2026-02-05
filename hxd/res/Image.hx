@@ -8,6 +8,7 @@ enum abstract ImageFormat(Int) {
 	var Dds = 4;
 	var Raw = 5;
 	var Hdr = 6;
+	var Ktx = 7;
 
 	/*
 		Tells if we might not be able to directly decode the image without going through a loadBitmap async call.
@@ -35,6 +36,7 @@ enum abstract ImageFormat(Int) {
 			case Dds: "DDS";
 			case Raw: "RAW";
 			case Hdr: "HDR";
+			case Ktx: "KTX";
 		};
 	}
 }
@@ -54,6 +56,7 @@ class ImageInfo {
 	public var flags(default, null):haxe.EnumFlags<ImageInfoFlag>;
 	public var dataFormat(default, null):ImageFormat;
 	public var pixelFormat(default, null):PixelFormat;
+	public var headerSize:Int = 0;
 
 	public function new() {
 		flags = new haxe.EnumFlags();
@@ -243,6 +246,40 @@ class Image extends Resource {
 					throw entry.path + " has unsupported 4CC " + fid;
 				}
 
+			case 0x4BAB: // KTX 11
+				inf.dataFormat = Ktx;
+                f.skip(10);
+                f.bigEndian = false;
+                var endian = f.readInt32();
+				if(endian == 0x01020304) f.bigEndian = true;
+
+                var glType = f.readInt32();
+                var glTypeSize = f.readInt32();
+                var glFormat = f.readInt32();
+                var glInternalFormat = f.readInt32();
+                var glBaseFormat = f.readInt32();
+                inf.width = f.readInt32();
+                inf.height = f.readInt32();
+                var pixelDepth = f.readInt32();
+                inf.layerCount = Std.int(Math.max(1, f.readInt32()));
+                var faces = f.readInt32();
+                inf.mipLevels = Std.int(Math.max(1, f.readInt32()));
+                var keyValSize = f.readInt32();
+                inf.mipOffset = 0;
+				inf.headerSize = 64 + keyValSize; // Header is 64 bytes
+                inf.pixelFormat = switch(glInternalFormat) {
+					case 0x93B0 | 0x8C40: ASTC(4, 4);
+					case 0x93B4 | 0x8C44: ASTC(6, 6);
+					case 0x93B7 | 0x8C47: ASTC(8, 8);
+					case 0x9274, 0x9278, 0x9279: ETC2;
+					case 0x83F1: S3TC(1);
+					case 0x83F2: S3TC(2);
+					case 0x83F3: S3TC(3);
+					default: 
+						throw "Unsupported KTX Internal Format: 0x" + StringTools.hex(glInternalFormat);
+                };
+				if(faces == 6) inf.flags.set(IsCube);
+
 			case 0x3F23: // HDR RADIANCE
 
 				inf.dataFormat = Hdr;
@@ -430,6 +467,30 @@ class Image extends Resource {
 					pos = 0;
 				}
 				pixels = new hxd.Pixels(w, h, bytes, inf.pixelFormat, pos);
+			case Ktx:
+                var pos = inf.headerSize;
+                var mipLevel = 0;
+                if (index > 0) {
+                    for (i in 0...index) {
+                        var w = inf.width >> i;
+                        var h = inf.height >> i;
+                        if (w == 0) w = 1;
+                        if (h == 0) h = 1;
+                        var imageSize = entry.fetchBytes(pos, 4).getInt32(0);
+                        pos += 4 + imageSize;
+                        pos = (pos + 3) & ~3; // KTX padding
+                    }
+                    mipLevel = index;
+                }
+                var w = inf.width >> mipLevel;
+                var h = inf.height >> mipLevel;
+                if (w == 0) w = 1;
+                if (h == 0) h = 1;
+                var imageSize = entry.fetchBytes(pos, 4).getInt32(0);
+                pos += 4;
+                var bytes = haxe.io.Bytes.alloc(imageSize);
+                entry.readFull(bytes, pos, imageSize);
+                pixels = new hxd.Pixels(w, h, bytes, inf.pixelFormat);
 			case Raw:
 				var bytes = entry.getBytes();
 				pixels = new hxd.Pixels(inf.width, inf.height, bytes, inf.pixelFormat);
@@ -611,6 +672,22 @@ class Image extends Resource {
 							var bytes = asyncData == null ? entry.fetchBytes(pos, size) : asyncData;
 							tex.uploadPixels(new hxd.Pixels(w, h, bytes, inf.pixelFormat, asyncData == null ? 0 : pos), mip, layer);
 							pos += size;
+						}
+					}
+				case Ktx:
+					var pos = inf.headerSize; 
+					for (layer in 0...tex.layerCount) {
+						for (mip in 0...inf.mipLevels) {
+							var w = inf.width >> mip;
+							var h = inf.height >> mip;
+							if (w <= 0) w = 1;
+							if (h <= 0) h = 1;
+							var sizeBytes = entry.fetchBytes(pos, 4);
+							var mipSize = sizeBytes.getInt32(0); 
+							pos += 4;
+							var bytes = entry.fetchBytes(pos, mipSize);
+							tex.uploadPixels(new hxd.Pixels(w, h, bytes, inf.pixelFormat), mip, layer);
+							pos += (mipSize + 3) & ~3;
 						}
 					}
 				default:

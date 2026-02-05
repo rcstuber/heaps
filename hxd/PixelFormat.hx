@@ -24,6 +24,8 @@ enum PixelFormat {
 	RGB16U;
 	RGBA16U;
 	S3TC( v : Int );
+	ASTC( width : Int, height : Int );
+	ETC2;
 	Depth16;
 	Depth24;
 	Depth24Stencil8;
