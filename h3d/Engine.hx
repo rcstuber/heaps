@@ -37,6 +37,7 @@ class Engine {
 	public var hardware(default, null) : Bool;
 	public var width(default, null) : Int;
 	public var height(default, null) : Int;
+	public var devicePixelRatio(get, never) : Float;
 	public var debug(default, set) : Bool;
 
 	public var drawTriangles(default, null) : Float;
@@ -286,13 +287,15 @@ class Engine {
 	public dynamic function onResized() {
 	}
 
-	public function resize(width, height) {
+	public function resize(width, height, scale:Float = 1.0) {
 		// minimum 32x32 size
 		if( width < 32 ) width = 32;
 		if( height < 32 ) height = 32;
+
 		this.width = width;
 		this.height = height;
-		if( !driver.isDisposed() ) driver.resize(width, height);
+		
+		if( !driver.isDisposed() ) driver.resize(Math.ceil(devicePixelRatio*width), Math.ceil(devicePixelRatio*height), scale);
 	}
 
 	public function begin() {
@@ -414,9 +417,12 @@ class Engine {
 	 * Sets up a scissored zone to eliminate pixels outside the given range.
 	 * Call with no parameters to reset to full viewport.
 	 */
-	public function setRenderZone( x = 0, y = 0, width = -1, height = -1 ) : Void {
+	public function setRenderZone( x = 0, y = 0, width = -1, height = -1, matchViewport : Bool = false) : Void {
 		flushTarget();
 		driver.setRenderZone(x, y, width, height);
+		if(matchViewport) {
+			driver.setRenderViewport(x, y, width, height);
+		}
 	}
 
 	public function render( obj : { function render( engine : Engine ) : Void; } ) {
@@ -459,6 +465,9 @@ class Engine {
 		#end
 	}
 
+	function get_devicePixelRatio() {
+		return window.devicePixelRatio;
+	}
 	function get_fps() {
 		return Math.ceil(realFps * 100) / 100;
 	}

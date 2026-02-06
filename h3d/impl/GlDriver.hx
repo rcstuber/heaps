@@ -134,7 +134,9 @@ class GlDriver extends Driver {
 	var drawMode : Int;
 	var isIntelGpu : Bool;
 
-	static var BLACK = new h3d.Vector4(0,0,0,0);
+	var viewportScale : Float = 1.0;
+
+	static var BLACK = new h3d.Vector(0,0,0,0);
 
 	/**
 		Perform OUT_OF_MEMORY checks when allocating textures/buffers.
@@ -985,7 +987,7 @@ class GlDriver extends Driver {
 		if( curTarget != null ) curTarget.flags.set(WasCleared);
 	}
 
-	override function resize(width, height) {
+	override function resize(width, height, scale) {
 		#if js
 		// prevent infinite grow if pixelRatio != 1
 		if( canvas.style.width == "" ) {
@@ -997,7 +999,9 @@ class GlDriver extends Driver {
 		#end
 		bufferWidth = width;
 		bufferHeight = height;
-		gl.viewport(0, 0, width, height);
+		viewportScale = scale;
+
+		gl.viewport(0, 0, Math.ceil(scale * width), Math.ceil(scale * height));
 
 		@:privateAccess if( defaultDepth != null ) {
 			disposeDepthBuffer(defaultDepth);
@@ -1722,6 +1726,14 @@ class GlDriver extends Driver {
 		}
 	}
 
+	override public function setRenderViewport( x : Int, y : Int, width : Int, height : Int ) {
+		if( width < 0 )
+			width = bufferWidth;
+		if( height < 0 )
+			height = bufferHeight;
+		gl.viewport(Math.ceil(x*viewportScale), Math.ceil(y*viewportScale), Math.ceil(viewportScale * width), Math.ceil(viewportScale * height));
+	}
+
 	function setDrawBuffers( k : Int ) {
 		#if js
 		if( glES >= 3 )
@@ -1797,7 +1809,7 @@ class GlDriver extends Driver {
 		curTarget = tex;
 		if( tex == null ) {
 			gl.bindFramebuffer(GL.FRAMEBUFFER, null);
-			gl.viewport(0, 0, bufferWidth, bufferHeight);
+			gl.viewport(0, 0, Math.ceil(viewportScale * bufferWidth), Math.ceil(viewportScale * bufferHeight));
 			return;
 		}
 

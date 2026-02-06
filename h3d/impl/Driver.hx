@@ -173,7 +173,7 @@ class Driver {
 	public function init( onCreate : Bool -> Void, forceSoftware = false ) {
 	}
 
-	public function resize( width : Int, height : Int ) {
+	public function resize( width : Int, height : Int, viewportScale: Float ) {
 	}
 
 	public function selectShader( shader : hxsl.RuntimeShader ) {
@@ -205,6 +205,8 @@ class Driver {
 	}
 
 	public function setRenderTarget( tex : Null<h3d.mat.Texture>, layer = 0, mipLevel = 0, depthBinding : h3d.Engine.DepthBinding = ReadWrite ) {
+	
+	public function setRenderViewport( x : Int, y : Int, width : Int, height : Int ) {
 	}
 
 	public function setRenderTargets( textures : Array<h3d.mat.Texture>, depthBinding : h3d.Engine.DepthBinding = ReadWrite ) {

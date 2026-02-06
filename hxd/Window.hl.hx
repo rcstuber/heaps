@@ -49,6 +49,8 @@ class Window {
 	public var id : Int;
 	public var width(get, never) : Int;
 	public var height(get, never) : Int;
+	public var devicePixelRatio(get, never) : Float;
+
 	public var mouseX(get, never) : Int;
 	public var mouseY(get, never) : Int;
 	@:deprecated("Use mouseMode = AbsoluteUnbound(true)")
@@ -98,7 +100,7 @@ class Window {
 	#end
 	#end
 
-	function new(title:String, width:Int, height:Int, fixed:Bool = false) {
+	function new(title:String, width:Int, height:Int, fixed:Bool = false, hdpi:Bool = false) {
 		this.windowWidth = width;
 		this.windowHeight = height;
 		eventTargets = new List();
@@ -109,6 +111,9 @@ class Window {
 		#if heaps_vulkan
 		if( USE_VULKAN ) sdlFlags |= sdl.Window.SDL_WINDOW_VULKAN;
 		#end
+		if(hdpi) {
+			sdlFlags |= sdl.Window.SDL_WINDOW_ALLOW_HIGHDPI;
+		}
 		window = new sdl.Window(title, width, height, sdl.Window.SDL_WINDOWPOS_CENTERED, sdl.Window.SDL_WINDOWPOS_CENTERED, sdlFlags);
 		this.windowWidth = window.width;
 		this.windowHeight = window.height;
@@ -255,6 +260,14 @@ class Window {
 
 	function get_height() : Int {
 		return windowHeight;
+	}
+
+	function get_devicePixelRatio() : Float {
+		#if (hldx || hlsdl)
+		return window.devicePixelRatio;
+		#else
+		return 1;
+		#end
 	}
 
 	function get_mouseLock() : Bool {
