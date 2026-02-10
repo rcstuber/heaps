@@ -859,6 +859,9 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 			scaleY = filter.resolutionScale;
 		}
 
+		scaleX *= ctx.engine.pixelScale;
+		scaleY *= ctx.engine.pixelScale;
+
 		if( filter.autoBounds ) {
 			var maxExtent = filter.boundsExtend;
 			if (maxExtent >= 0) {

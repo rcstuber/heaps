@@ -134,9 +134,7 @@ class GlDriver extends Driver {
 	var drawMode : Int;
 	var isIntelGpu : Bool;
 
-	var viewportScale : Float = 1.0;
-
-	static var BLACK = new h3d.Vector(0,0,0,0);
+	static var BLACK = new h3d.Vector4(0,0,0,0);
 
 	/**
 		Perform OUT_OF_MEMORY checks when allocating textures/buffers.
@@ -987,7 +985,7 @@ class GlDriver extends Driver {
 		if( curTarget != null ) curTarget.flags.set(WasCleared);
 	}
 
-	override function resize(width, height, scale) {
+	override function resize(width, height) {
 		#if js
 		// prevent infinite grow if pixelRatio != 1
 		if( canvas.style.width == "" ) {
@@ -999,9 +997,8 @@ class GlDriver extends Driver {
 		#end
 		bufferWidth = width;
 		bufferHeight = height;
-		viewportScale = scale;
 
-		gl.viewport(0, 0, Math.ceil(scale * width), Math.ceil(scale * height));
+		setViewport(0, 0, bufferWidth, bufferHeight);
 
 		@:privateAccess if( defaultDepth != null ) {
 			disposeDepthBuffer(defaultDepth);
@@ -1194,6 +1191,7 @@ class GlDriver extends Driver {
 				var w = hxd.Math.imax(1, tt.width >> mip);
 				var h = hxd.Math.imax(1, tt.height >> mip);
 				var d = hxd.Math.imax(1, t.layerCount >> mip);
+
 				if( t.flags.has(Cube) ) {
 					for( i in 0...6 ) {
 						gl.texImage2D(CUBE_FACES[i], mip, tt.internalFmt, w, h, 0, getChannels(tt), tt.pixelFmt, null);
@@ -1726,12 +1724,12 @@ class GlDriver extends Driver {
 		}
 	}
 
-	override public function setRenderViewport( x : Int, y : Int, width : Int, height : Int ) {
+	function setViewport( x : Int, y : Int, width : Int, height : Int ) {
 		if( width < 0 )
 			width = bufferWidth;
 		if( height < 0 )
 			height = bufferHeight;
-		gl.viewport(Math.ceil(x*viewportScale), Math.ceil(y*viewportScale), Math.ceil(viewportScale * width), Math.ceil(viewportScale * height));
+		gl.viewport(x,y,width,height);
 	}
 
 	function setDrawBuffers( k : Int ) {
@@ -1809,7 +1807,7 @@ class GlDriver extends Driver {
 		curTarget = tex;
 		if( tex == null ) {
 			gl.bindFramebuffer(GL.FRAMEBUFFER, null);
-			gl.viewport(0, 0, Math.ceil(viewportScale * bufferWidth), Math.ceil(viewportScale * bufferHeight));
+			setViewport(0, 0, bufferWidth, bufferHeight);
 			return;
 		}
 
@@ -1859,7 +1857,7 @@ class GlDriver extends Driver {
 
 		var w = tex.width >> mipLevel; if( w == 0 ) w = 1;
 		var h = tex.height >> mipLevel; if( h == 0 ) h = 1;
-		gl.viewport(0, 0, w, h);
+		setViewport(0, 0, w, h);
 		for( i in 0...boundTextures.length )
 			boundTextures[i] = null;
 
@@ -1929,7 +1927,7 @@ class GlDriver extends Driver {
 
 		var w = depthBuffer.width; if( w == 0 ) w = 1;
 		var h = depthBuffer.height; if( h == 0 ) h = 1;
-		gl.viewport(0, 0, w, h);
+		setViewport(0, 0, w, h);
 		for( i in 0...boundTextures.length )
 			boundTextures[i] = null;
 

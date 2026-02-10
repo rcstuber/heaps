@@ -11,7 +11,7 @@ class DepthPass extends h3d.pass.Output {
 	}
 
 	override function draw( passes, ?sort ) {
-		var texture = ctx.textures.allocTarget("depthMap", ctx.engine.width, ctx.engine.height, true);
+		var texture = ctx.textures.allocTarget("depthMap", ctx.engine.pixelWidth, ctx.engine.pixelHeight, true);
 		ctx.engine.pushTarget(texture);
 		ctx.engine.clear(enableSky ? 0 : 0xFF0000, 1);
 		super.draw(passes, sort);
@@ -31,7 +31,7 @@ class NormalPass extends h3d.pass.Output {
 	}
 
 	override function draw( passes, ?sort ) {
-		var texture = ctx.textures.allocTarget("normalMap", ctx.engine.width, ctx.engine.height);
+		var texture = ctx.textures.allocTarget("normalMap", ctx.engine.pixelWidth, ctx.engine.pixelHeight);
 		ctx.engine.pushTarget(texture);
 		ctx.engine.clear(0x808080, 1);
 		super.draw(passes, sort);

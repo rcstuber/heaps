@@ -264,7 +264,8 @@ class Window {
 
 	function get_devicePixelRatio() : Float {
 		#if (hldx || hlsdl)
-		return window.devicePixelRatio;
+		return 1;
+		//return window.devicePixelRatio; // TODO: Patch Hashlink!
 		#else
 		return 1;
 		#end

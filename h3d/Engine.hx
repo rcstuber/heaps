@@ -37,7 +37,9 @@ class Engine {
 	public var hardware(default, null) : Bool;
 	public var width(default, null) : Int;
 	public var height(default, null) : Int;
-	public var devicePixelRatio(get, never) : Float;
+	public var pixelWidth(default, null) : Int;
+	public var pixelHeight(default, null) : Int;
+	public var pixelScale(get, default) : Float = -1;
 	public var debug(default, set) : Bool;
 
 	public var drawTriangles(default, null) : Float;
@@ -287,15 +289,17 @@ class Engine {
 	public dynamic function onResized() {
 	}
 
-	public function resize(width, height, scale:Float = 1.0) {
+	public function resize(width, height) {
 		// minimum 32x32 size
 		if( width < 32 ) width = 32;
 		if( height < 32 ) height = 32;
 
 		this.width = width;
 		this.height = height;
-		
-		if( !driver.isDisposed() ) driver.resize(Math.ceil(devicePixelRatio*width), Math.ceil(devicePixelRatio*height), scale);
+		pixelWidth = Std.int(width * pixelScale);
+		pixelHeight = Std.int(height * pixelScale);
+
+		if( !driver.isDisposed() ) driver.resize(pixelWidth, pixelHeight);
 	}
 
 	public function begin() {
@@ -417,11 +421,12 @@ class Engine {
 	 * Sets up a scissored zone to eliminate pixels outside the given range.
 	 * Call with no parameters to reset to full viewport.
 	 */
-	public function setRenderZone( x = 0, y = 0, width = -1, height = -1, matchViewport : Bool = false) : Void {
+	public function setRenderZone( x = 0, y = 0, width = -1, height = -1 ) : Void {
 		flushTarget();
-		driver.setRenderZone(x, y, width, height);
-		if(matchViewport) {
-			driver.setRenderViewport(x, y, width, height);
+		if( targetStack == null) {
+			driver.setRenderZone(Std.int(x * pixelScale), Std.int(y * pixelScale), Std.int(width * pixelScale), Std.int(height * pixelScale));
+		} else {
+			driver.setRenderZone(x, y, width, height);
 		}
 	}
 
@@ -465,9 +470,10 @@ class Engine {
 		#end
 	}
 
-	function get_devicePixelRatio() {
-		return window.devicePixelRatio;
+	function get_pixelScale() {
+		return pixelScale <= 0 ? window.devicePixelRatio : pixelScale;
 	}
+
 	function get_fps() {
 		return Math.ceil(realFps * 100) / 100;
 	}
